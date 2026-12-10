@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voen Durchhang-Rechner</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#18232d;background:#f3f5f7}
+*{box-sizing:border-box}body{margin:0}header{background:#18364b;color:white;padding:22px max(20px,calc((100% - 1180px)/2))}
+header h1{font-size:23px;margin:0 0 5px}header p{margin:0;color:#d7e2e9;font-size:14px}
+main{max-width:1180px;margin:22px auto;padding:0 16px 40px}
+.notice{background:#fff8e8;border:1px solid #ecd9a8;border-radius:10px;padding:13px 15px;font-size:13px;line-height:1.45;margin-bottom:18px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer;background:#1d5878;color:white}
+button.secondary{background:#e2e9ed;color:#1b3545}button:disabled{opacity:.5;cursor:default}
+.scenarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:white;border:1px solid #dce3e8;border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:17px;margin:0 0 13px}.subhead{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#62717b;font-weight:bold;margin:15px 0 8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+label{font-size:12px;color:#4d5b64;display:block;margin-bottom:4px}
+input,select{width:100%;border:1px solid #cbd5dc;border-radius:7px;padding:9px;font-size:14px;background:white;color:#18232d}
+.field{min-width:0}.materials{display:grid;gap:8px}
+.material{display:grid;grid-template-columns:1fr 85px 34px;gap:6px;align-items:end}
+.material button{padding:8px 0;background:#edf1f4;color:#44545e}
+.add{background:#edf1f4;color:#28485c;padding:8px 10px;font-size:12px;margin-top:8px}
+.result{border-top:1px solid #e4e9ec;margin-top:15px;padding-top:12px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{background:#f3f6f8;border-radius:8px;padding:9px}.metric small{display:block;color:#63717a;font-size:11px}.metric strong{font-size:18px;display:block;margin-top:3px}
+.status{font-size:12px;margin-top:9px;line-height:1.4}.ok{color:#17683e}.bad{color:#a13b32}
+.diagram{background:white;border:1px solid #dce3e8;border-radius:12px;padding:16px;margin-top:18px}
+.diagram h2{font-size:18px;margin:0 0 4px}.diagram p{font-size:12px;color:#62717b;margin:0 0 10px}
+svg{width:100%;height:auto;display:block;min-height:180px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#52616a;margin-top:8px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+footer{font-size:12px;color:#65727a;line-height:1.5;margin-top:16px}
+@media(max-width:850px){.scenarios{grid-template-columns:1fr}.card{padding:14px}header{padding:18px 16px}}
+@media print{body{background:white}header{background:white;color:#18232d;padding:0 0 12px}header p{color:#4d5b64}main{margin:0;max-width:none;padding:0}.toolbar,.add,.material button{display:none!important}.scenarios{grid-template-columns:repeat(3,1fr);gap:7px}.card,.diagram{break-inside:avoid;border:1px solid #aaa;padding:9px}.card h2{font-size:13px}.card{font-size:10px}input,select{border:0;padding:2px 0;font-size:10px;appearance:none}.notice{font-size:10px}.diagram{margin-top:8px}svg{max-height:330px}footer{font-size:9px}}
+</style>
+</head>
+<body>
+<header><h1>Voen Durchhang-Rechner</h1><p>Freie, nicht dehnbare Folienlinie · variable Flächengewichte · drei Varianten vergleichen</p></header>
+<main>
+<div class="notice"><b>Berechnungsannahme:</b> Die Folie wird als flexible, nicht dehnbare Linie ohne Vorspannung modelliert. Berücksichtigt wird ausschliesslich ihr Eigengewicht unter Schwerkraft. Wind, Wasser-/Schneelast, Biegesteifigkeit, Dehnung, Nähte und lokale Verstärkungen sind nicht enthalten.</div>
+<div class="toolbar"><button onclick="calculateAll()">Berechnen / aktualisieren</button><button class="secondary" onclick="window.print()">PDF exportieren</button><button class="secondary" onclick="resetAll()">Zurücksetzen</button></div>
+<section class="scenarios" id="scenarios"></section>
+<section class="diagram">
+<h2>Profilvergleich</h2><p>Massstäbliche Überlagerung der berechneten Folienprofile. Vertikale Darstellung mit gemeinsamer Höhenreferenz.</p>
+<svg id="plot" viewBox="0 0 1000 430" role="img" aria-label="Vergleich der Folienprofile"></svg>
+<div class="legend" id="legend"></div>
+</section>
+<footer>
+<strong>Physikalisches Modell:</strong> Numerisches Gleichgewicht einer biegeschlaffen, undehnbaren Linie. Die horizontale Seilzugkomponente ist konstant; die vertikale Komponente verändert sich entsprechend der entlang der Bogenlänge integrierten Gewichtskraft. Die Flächenmasse wird je Materialabschnitt angesetzt (kg/m², bezogen auf 1 m Anlagenlänge). Die eingegebenen Folienbreiten sind Bogenlängen entlang der Folie. <br>
+<strong>Hinweis:</strong> Das Ergebnis ist eine idealisierte statische Eigengewichtsberechnung, keine statische Freigabe. Für die praktische Durchfahrtshöhe sind Montagezustand und reale Randbedingungen zu prüfen.
+</footer>
+</main>
+<script>
+const colors=['#176b9b','#c17b21','#43845c'];
+const names=['Variante 1','Variante 2','Variante 3'];
+const defaults=()=>({h1:3.0,h2:3.0,span:6.0,terrain:0,materials1:[{name:'Voenfolie',length:3,weight:285}],materials2:[{name:'Voenfolie',length:3,weight:285}]});
+let configs=[defaults(),defaults(),defaults()];
+const fmt=n=>Number.isFinite(n)?n.toFixed(2).replace('.',','):'–';
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){
+ const root=document.getElementById('scenarios');root.innerHTML='';
+ configs.forEach((c,i)=>{
+ const card=document.createElement('article');card.className='card';card.innerHTML=`
+ <h2><span style="color:${colors[i]}">●</span> ${names[i]}</h2>
+ <div class="subhead">1 · Säulen und Gelände</div>
+ <div class="grid2">
+ <div class="field"><label>Säulenhöhe 1 (m)</label><input type="number" step=".01" min=".01" data-k="h1" value="${c.h1}"></div>
+ <div class="field"><label>Säulenhöhe 2 (m)</label><input type="number" step=".01" min=".01" data-k="h2" value="${c.h2}"></div>
+ <div class="field"><label>Horizontaler Säulenabstand (m)</label><input type="number" step=".01" min=".01" data-k="span" value="${c.span}"></div>
+ <div class="field"><label>Gelände-Höhenunterschied 2 zu 1 (m)</label><input type="number" step=".01" data-k="terrain" value="${c.terrain}"></div>
+ </div>
+ <div class="subhead">2 · Folie Säule 1 (oben → unten)</div><div class="materials" id="m1-${i}"></div><button class="add" onclick="addMaterial(${i},1)">+ Materialabschnitt</button>
+ <div class="subhead">3 · Folie Säule 2 (oben → unten)</div><div class="materials" id="m2-${i}"></div><button class="add" onclick="addMaterial(${i},2)">+ Materialabschnitt</button>
+ <div class="result"><div class="metrics">
+ <div class="metric"><small>Max. Durchhang*</small><strong id="sag-${i}">–</strong></div>
+ <div class="metric"><small>Min. Durchfahrtshöhe</small><strong id="clear-${i}">–</strong></div>
+ <div class="metric"><small>Gesamte Folienlänge</small><strong id="length-${i}">–</strong></div>
+ <div class="metric"><small>Tiefster Punkt ab Gelände 1</small><strong id="low-${i}">–</strong></div>
+ </div><div class="status" id="status-${i}">Noch nicht berechnet.</div></div>`;
+ root.appendChild(card);
+ card.querySelectorAll('input[data-k]').forEach(inp=>inp.addEventListener('change',()=>{c[inp.dataset.k]=parseFloat(inp.value)||0;}));
+ renderMaterials(i,1);renderMaterials(i,2);
+ });
+}
+function renderMaterials(i,side){
+ const arr=configs[i]['materials'+side],el=document.getElementById(`m${side}-${i}`);el.innerHTML='';
+ arr.forEach((m,j)=>{
+ const row=document.createElement('div');row.className='material';row.innerHTML=`
+ <div><label>Material / Länge (m)</label><input aria-label="Materialname" data-mi="${j}" data-field="name" value="${esc(m.name)}" placeholder="Material"></div>
+ <div><label>Breite (m)</label><input type="number" min=".001" step=".01" data-mi="${j}" data-field="length" value="${m.length}"></div>
+ <div><label>g/m²</label><input type="number" min="0" step="1" data-mi="${j}" data-field="weight" value="${m.weight}"></div>`;
+ // separate compact remove control under row
+ const del=document.createElement('button');del.textContent='×';del.title='Abschnitt entfernen';del.onclick=()=>{arr.splice(j,1);renderMaterials(i,side);};
+ row.appendChild(del);el.appendChild(row);
+ row.querySelectorAll('input').forEach(inp=>inp.addEventListener('change',()=>{const ix=+inp.dataset.mi, f=inp.dataset.field;arr[ix][f]=f==='name'?inp.value:(parseFloat(inp.value)||0);}));
+ });
+}
+function addMaterial(i,side){configs[i]['materials'+side].push({name:'Neues Material',length:1,weight:100});renderMaterials(i,side);}
+function integrate(H,V0,segments,stepsPerM=160){
+ let x=0,y=0,V=V0;const pts=[{x,y,V}],g=9.80665;
+ for(const seg of segments){
+ const n=Math.max(8,Math.ceil(seg.length*stepsPerM)),ds=seg.length/n;
+ // mass per unit arc length and per metre of row: kg/m² * 1 m row
+ const w=seg.weight/1000*g;
+ for(let k=0;k<n;k++){
+ const Vm=V-w*ds/2, Vn=V-w*ds;
+ const dx=H/Math.hypot(H,Vm)*ds,dy=Vm/Math.hypot(H,Vm)*ds;
+ x+=dx;y+=dy;V=Vn;pts.push({x,y,V});
+ }
+ }
+ return {x,y,pts};
+}
+function solve(segments,D,dy){
+ const totalL=segments.reduce((a,s)=>a+s.length,0),totalW=segments.reduce((a,s)=>a+s.weight/1000*9.80665*s.length,0);
+ if(totalL<=0||D<=0||segments.some(s=>s.length<=0||s.weight<0))throw Error('Folienlängen müssen positiv sein; Gewichte dürfen nicht negativ sein.');
+ if(totalL<=Math.hypot(D,dy))throw Error('Die gesamte Folienlänge muss grösser als der direkte Abstand der Auflagepunkte sein.');
+ const starts=[Math.max(.05,totalW*D/Math.max(totalL,0.01)*.5),Math.max(.05,totalW*D/Math.max(totalL,0.01)*2),Math.max(.05,totalW)];
+ let best=null;
+ for(const hStart of starts){
+ let u=Math.log(hStart),v=totalW/2+dy/totalL*hStart;
+ for(let it=0;it<90;it++){
+ const H=Math.exp(u),r=integrate(H,v,segments,45),F=[(r.x-D)/Math.max(D,1),(r.y-dy)/Math.max(totalL,1)];
+ const err=Math.hypot(F[0],F[1]);if(!best||err<best.err)best={err,H,V0:v,integral:r};
+ if(err<2e-7)return {H,V0:v,...integrate(H,v,segments,150)};
+ const du=1e-4,dv=Math.max(1e-4,totalW*1e-4);
+ const ru=integrate(Math.exp(u+du),v,segments,45),rv=integrate(H,v+dv,segments,45);
+ const a=(ru.x-r.x)/du/Math.max(D,1),c=(ru.y-r.y)/du/Math.max(totalL,1);
+ const b=(rv.x-r.x)/dv/Math.max(D,1),d=(rv.y-r.y)/dv/Math.max(totalL,1);
+ const det=a*d-b*c;if(Math.abs(det)<1e-13)break;
+ let stepU=(-F[0]*d+b*F[1])/det,stepV=(-a*F[1]+c*F[0])/det;
+ stepU=Math.max(-1.2,Math.min(1.2,stepU));stepV=Math.max(-Math.max(totalW,1)*2,Math.min(Math.max(totalW,1)*2,stepV));
+ let accepted=false;
+ for(let ls=0;ls<12;ls++){
+ const fac=Math.pow(.5,ls),nu=u+fac*stepU,nv=v+fac*stepV;
+ const nr=integrate(Math.exp(nu),nv,segments,45),ne=Math.hypot((nr.x-D)/Math.max(D,1),(nr.y-dy)/Math.max(totalL,1));
+ if(ne<err){u=nu;v=nv;accepted=true;break;}
+ }
+ if(!accepted)break;
+ }
+ }
+ if(best&&best.err<1e-4)return {H:best.H,V0:best.V0,...integrate(best.H,best.V0,segments,180)};
+ throw Error('Für diese Geometrie konnte kein stabiles Gleichgewicht gefunden werden. Prüfe Säulenabstand und Folienlängen.');
+}
+function buildSegments(c){
+ const a=c.materials1.map(m=>({length:+m.length,weight:+m.weight,name:m.name,side:1}));
+ const b=c.materials2.slice().reverse().map(m=>({length:+m.length,weight:+m.weight,name:m.name,side:2}));
+ return a.concat(b);
+}
+let results=[];
+function calculateOne(c){
+ const segs=buildSegments(c),L=segs.reduce((s,a)=>s+a.length,0);
+ const y1=c.h1,y2=c.terrain+c.h2,dy=y2-y1;
+ const r=solve(segs,c.span,dy);
+ const yVals=r.pts.map(p=>p.y+y1),minY=Math.min(...yVals),maxY=Math.max(...yVals);
+ // Ground is interpolated linearly between local ground levels. Clearance is minimum profile minus ground profile.
+ let clearance=Infinity,lowX=0,lowY=minY;
+ for(const p of r.pts){const ground=c.terrain*(p.x/c.span);const cl=p.y+y1-ground;if(cl<clearance)clearance=cl;if(p.y+y1===minY){lowX=p.x;lowY=minY;}}
+ // Sag relative to straight chord between supports
+ let sag=0;for(const p of r.pts){const chord=y1+dy*(p.x/c.span);sag=Math.max(sag,chord-(p.y+y1));}
+ return {c,segs,pts:r.pts.map(p=>({x:p.x,y:p.y+y1})),L,sag,clearance,lowY,lowX,span:c.span,dy,top1:y1,top2:y2};
+}
+function calculateAll(){
+ results=[];configs.forEach((c,i)=>{
+ try{const r=calculateOne(c);results[i]=r;
+ document.getElementById(`sag-${i}`).textContent=fmt(r.sag)+' m';
+ document.getElementById(`clear-${i}`).textContent=fmt(r.clearance)+' m';
+ document.getElementById(`length-${i}`).textContent=fmt(r.L)+' m';
+ document.getElementById(`low-${i}`).textContent=fmt(r.lowY)+' m';
+ document.getElementById(`status-${i}`).innerHTML=`<span class="ok">Berechnet.</span> Tiefpunkt bei ${fmt(r.lowX)} m ab Säule 1.`;
+ }catch(e){results[i]=null;['sag','clear','length','low'].forEach(k=>document.getElementById(`${k}-${i}`).textContent='–');document.getElementById(`status-${i}`).innerHTML=`<span class="bad">${esc(e.message)}</span>`;}
+ });draw();
+}
+function draw(){
+ const svg=document.getElementById('plot'),legend=document.getElementById('legend'),valid=results.map((r,i)=>r?{r,i}:null).filter(Boolean);
+ if(!valid.length){svg.innerHTML='<text x="500" y="210" text-anchor="middle" fill="#687780" font-size="16">Nach der Berechnung erscheinen hier die Profile.</text>';legend.innerHTML='';return;}
+ const maxX=Math.max(...valid.map(o=>o.r.span)),minY=Math.min(...valid.flatMap(o=>[o.r.top1,o.r.top2,...o.r.pts.map(p=>p.y)])),maxY=Math.max(...valid.flatMap(o=>[o.r.top1,o.r.top2,...o.r.pts.map(p=>p.y)]));
+ const pad={l:55,r:25,t:25,b:42},W=1000,H=430,innerW=W-pad.l-pad.r,innerH=H-pad.t-pad.b;
+ const yRange=Math.max(1,maxY-minY),scale=Math.min(innerW/maxX,innerH/yRange),plotW=maxX*scale,plotH=yRange*scale;
+ const ox=pad.l+(innerW-plotW)/2,oy=pad.t+(innerH-plotH)/2;
+ const x=v=>ox+v*scale,y=v=>oy+(maxY-v)*scale;
+ let s='';
+ for(let k=0;k<=5;k++){let val=maxY-k*yRange/5,yy=y(val);s+=`<line x1="${ox}" y1="${yy}" x2="${ox+plotW}" y2="${yy}" stroke="#e5eaed"/><text x="${pad.l-8}" y="${yy+4}" text-anchor="end" font-size="11" fill="#687780">${val.toFixed(1)} m</text>`;}
+ s+=`<line x1="${ox}" y1="${oy+plotH}" x2="${ox+plotW}" y2="${oy+plotH}" stroke="#7b8991"/><text x="${pad.l+innerW/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="#53616a">Horizontaler Abstand</text>`;
+ valid.forEach(({r,i})=>{
+ const path=r.pts.map((p,j)=>(j?'L':'M')+x(p.x).toFixed(2)+','+y(p.y).toFixed(2)).join(' ');
+ s+=`<path d="${path}" fill="none" stroke="${colors[i]}" stroke-width="3"/>`;
+ s+=`<line x1="${x(0)}" y1="${y(r.top1)}" x2="${x(0)}" y2="${y(minY)}" stroke="${colors[i]}" stroke-dasharray="3 4" opacity=".5"/>`;
+ s+=`<line x1="${x(r.span)}" y1="${y(r.top2)}" x2="${x(r.span)}" y2="${y(minY)}" stroke="${colors[i]}" stroke-dasharray="3 4" opacity=".5"/>`;
+ s+=`<circle cx="${x(0)}" cy="${y(r.top1)}" r="4" fill="${colors[i]}"/><circle cx="${x(r.span)}" cy="${y(r.top2)}" r="4" fill="${colors[i]}"/>`;
+ });
+ svg.innerHTML=s;legend.innerHTML=valid.map(({i})=>`<span><i class="dot" style="background:${colors[i]}"></i>${names[i]}</span>`).join('');
+}
+function resetAll(){configs=[defaults(),defaults(),defaults()];render();calculateAll();}
+render();calculateAll();
+</script>
+</body></html>
